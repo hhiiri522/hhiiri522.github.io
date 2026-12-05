@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joululaulukalenteri</title>
+  <style>
+    :root {
+      --red: #a83d37;
+      --green: #246747;
+      --gold: #c59a45;
+      --cream: #e8dcc8;
+      --ink: #75462e;
+      --paper: #fffaf1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 28px 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #382d26;
+      background: radial-gradient(circle at top, #fffdf8, #e9eee5 72%);
+    }
+    main {
+      width: min(720px, 100%); margin: 0 auto; padding: 24px;
+      background: rgba(255,255,255,.82); border: 1px solid #e8dfd2;
+      border-radius: 24px; box-shadow: 0 12px 36px #46351a18;
+    }
+    header { text-align: center; margin-bottom: 22px; }
+    h1 { margin: 0 0 6px; color: #b34338; font-size: clamp(1.8rem, 6vw, 2.5rem); }
+    .subtitle { margin: 0; color: #766b60; }
+    .progress-label { margin: 18px 0 7px; color: #766b60; font-size: .85rem; }
+    .progress { height: 9px; overflow: hidden; background: #e9e5dd; border-radius: 99px; }
+    .progress > div { height: 100%; width: 0; background: #39865b; transition: width .2s; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .door {
+      aspect-ratio: 1; border: 0; border-radius: 14px; color: white;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: inset 0 0 0 1px #ffffff30, 0 3px 7px #00000012;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .door:hover { transform: translateY(-2px); box-shadow: 0 6px 12px #00000020; }
+    .door:focus-visible { outline: 3px solid #d6a94b; outline-offset: 3px; }
+    .door:nth-child(3n+1) { background: var(--red); }
+    .door:nth-child(3n+2) { background: var(--green); }
+    .door:nth-child(3n) { background: var(--gold); }
+    .door.open { background: var(--cream); color: var(--ink); }
+    .number { font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 750; line-height: 1.1; }
+    .door small { margin-top: 5px; font-size: .75rem; }
+    .reveal {
+      margin-top: 20px; padding: 22px 16px; text-align: center;
+      background: #f3f0e9; border-radius: 18px;
+    }
+    .reveal h2 { margin: 0 0 8px; color: #39865b; font-size: 1.2rem; }
+    .song { margin: 0 0 16px; font-size: 1.25rem; font-weight: 700; }
+    .listen {
+      display: inline-flex; gap: 8px; align-items: center; justify-content: center;
+      padding: 11px 17px; border-radius: 999px; background: #b34338;
+      color: white; text-decoration: none; font-weight: 650;
+    }
+    .listen:hover { background: #91352f; }
+    .hint { margin: 0; color: #766b60; font-size: .92rem; }
+    footer { margin-top: 20px; text-align: center; color: #766b60; font-size: .85rem; }
+    @media (max-width: 420px) {
+      main { padding: 18px 14px; }
+      .grid { gap: 8px; }
+      .door { border-radius: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>🎄 Joululaulukalenteri 🎄</h1>
+      <p class="subtitle">24 luukkua – 24 joululaulua</p>
+      <p class="progress-label" id="progressLabel">0/24 luukkua avattu</p>
+      <div class="progress" role="progressbar" aria-label="Avatut luukut" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0" id="progressBar">
+        <div id="progressFill"></div>
+      </div>
+    </header>
+
+    <section class="grid" id="calendar" aria-label="Joulukalenterin luukut"></section>
+
+    <section class="reveal" id="reveal" aria-live="polite">
+      <h2>🎁 Valitse ensimmäinen luukku!</h2>
+      <p class="hint">Napauta numeroa ja paljasta päivän joululaulu.</p>
+    </section>
+    <footer>❄️ Hyvää joulunodotusta! ❄️</footer>
+  </main>
+
+  <script>
+    const songs = [
+      "Joulumaa – Katri Helena",
+      "Jouluyö, juhlayö",
+      "Varpunen jouluaamuna",
+      "Tulkoon joulu – Pekka Simojoki",
+      "Last Christmas – Wham!",
+      "Sylvian joululaulu",
+      "Walking in the Air",
+      "Tonttu – Topeliuksen runoon",
+      "White Christmas – Bing Crosby",
+      "En etsi valtaa, loistoa",
+      "Feliz Navidad – José Feliciano",
+      "Sydämeeni joulun teen – Vesa-Matti Loiri",
+      "Let It Snow!",
+      "Heinillä härkien kaukalon",
+      "All I Want for Christmas Is You – Mariah Carey",
+      "Maa on niin kaunis",
+      "Do They Know It's Christmas? – Band Aid",
+      "Kulkuset",
+      "The Christmas Song – Nat King Cole",
+      "Joulupuu on rakennettu",
+      "Rockin' Around the Christmas Tree – Brenda Lee",
+      "Mökit nukkuu lumiset",
+      "Have Yourself a Merry Little Christmas",
+      "Rauhaa, vain rauhaa"
+    ];
+
+    const opened = new Set();
+    let selected = null;
+    const calendar = document.getElementById("calendar");
+    const reveal = document.getElementById("reveal");
+
+    function renderReveal() {
+      if (selected === null) {
+        reveal.innerHTML = '<h2>🎁 Valitse ensimmäinen luukku!</h2><p class="hint">Napauta numeroa ja paljasta päivän joululaulu.</p>';
+        return;
+      }
+      const song = songs[selected];
+      const search = "https://www.youtube.com/results?search_query=" + encodeURIComponent(song);
+      reveal.innerHTML = `
+        <h2>✨ Luukku ${selected + 1} ✨</h2>
+        <p class="song"></p>
+        <a class="listen" target="_blank" rel="noopener noreferrer">▶ Kuuntele joululaulu</a>
+        <p class="hint" style="margin-top:12px">Sulje luukku napauttamalla samaa numeroa uudelleen.</p>
+      `;
+      reveal.querySelector(".song").textContent = song;
+      reveal.querySelector(".listen").href = search;
+    }
+
+    function updateProgress() {
+      const count = opened.size;
+      document.getElementById("progressLabel").textContent = `${count}/24 luukkua avattu`;
+      document.getElementById("progressFill").style.width = `${count / 24 * 100}%`;
+      document.getElementById("progressBar").setAttribute("aria-valuenow", count);
+    }
+
+    songs.forEach((song, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "door";
+      button.setAttribute("aria-label", `Luukku ${index + 1}`);
+      button.innerHTML = `<span class="number">${index + 1}</span><small>Avaa</small>`;
+      button.addEventListener("click", () => {
+        if (opened.has(index)) {
+          opened.delete(index);
+          if (selected === index) selected = null;
+        } else {
+          opened.add(index);
+          selected = index;
+        }
+        button.classList.toggle("open", opened.has(index));
+        button.querySelector("small").textContent = opened.has(index) ? "Avattu" : "Avaa";
+        button.setAttribute("aria-label", `Luukku ${index + 1}, ${opened.has(index) ? "avattu" : "suljettu"}`);
+        updateProgress();
+        renderReveal();
+      });
+      calendar.appendChild(button);
+    });
+  </script>
+</body>
+</html>
